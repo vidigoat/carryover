@@ -108,6 +108,15 @@ carryover surface mine.tifxyz moved.tifxyz --link link.json --to NEW_ID
 
 Moving the surface gains 0.064 on the new scan (95% interval 0.049 to 0.078). Where the two scans happen to lie close together, as on the PHerc 0009B piece, it changes little. The interval covers other places on these pieces, not other scrolls. The model was trained on all ten pieces on the old scan, and at least five of the labels were drawn on it, which favours the old scan.
 
+**On a scroll the models never saw.** By their authors' account, [Reader V3](https://github.com/DomRusso2/reader-v3) and [Argus V3](https://github.com/ruiconte/ink-swarm) were not trained on PHerc 1447. We scored both on 24 blocks of its windings 58 and 60, against ink labels by Youssef Nader:
+
+| Model | Old scan | New scan, surface as it was | New scan, surface moved |
+|---|---|---|---|
+| Reader V3 | 0.68 | 0.46 | **0.72** |
+| Argus V3 | 0.70 | 0.48 | **0.74** |
+
+A third of the area is ink, so a random reading scores about 0.32. This is two windings of one scroll, and the unmoved readings were added after the first scores were known. A newer model, Reader V5, scores the same on both scans (0.74).
+
 **Is the new scan worth it?** A little, so far. On the ten pieces above the new scan scores 0.014 higher than the old one (0.006 to 0.021). On 19 pieces with ink-model maps as reference, it scores 0.031 higher on average on the 17 whose map comes from a finer scan, and lower on PHerc 0211 and 0306B, whose map comes from the old scan. That second comparison was not planned beforehand. [All 19 pieces](docs/ink-old-new.md).
 
 This is one area per scroll, so read it as a demonstration, not a benchmark. How much is lost without moving depends on how far the scans have drifted at that height: PHerc 0814 loses nearly everything, PHerc 0139 little.
