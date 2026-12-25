@@ -3,26 +3,26 @@
  "fixed_volume": "20250804134230-9.362um-1.2m-113keV-masked.zarr",
  "made_by": "carryover 0.1.0",
  "landmarks": "phase correlation of 96^3 raw CT blocks at level 0",
- "points": 102,
- "used": 102,
+ "points": 690,
+ "used": 690,
  "held_out": "each 512-slice band predicted without its own points, 5 folds, choices made without them too",
  "error": {
-  "median": 0.156,
-  "p95": 0.379
+  "median": 0.131,
+  "p95": 0.277
  },
  "error_matrix_only": {
-  "median": 0.204,
-  "p95": 0.541
+  "median": 0.211,
+  "p95": 0.552
  },
- "bend": 0.0031622776601683794,
+ "bend": 0.1,
  "step_per_turn": null,
  "no_link": {
-  "median": 24.96,
-  "max": 47.7
+  "median": 24.48,
+  "max": 48.04
  },
  "moving_z_covered": [
-  1001.342,
-  17868.891
+  896.1433,
+  19247.5572
  ],
  "scroll": "PHerc0814"
 }

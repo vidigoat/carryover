@@ -71,7 +71,7 @@ carryover surface mine.tifxyz moved.tifxyz --link link.json --to NEW_ID
 ## How well it works
 
 <!--r-->
-**The links.** Without a link, matched papyrus is 6 to 36 voxels away (median per scroll) and up to 73 at worst. With ours, the median error on held-out bands is 0.1 to 0.6 voxels (20 scrolls). 17 of them bend: there the bend predicted unseen bands better than one matrix, and is stored in the organisers' spline format. 10 have the step. For two of the 21 scan pairs, PHerc 0172 and 0306B, the organisers have published their own link (checked 25 December 2026).
+**The links.** Without a link, matched papyrus is 6 to 36 voxels away (median per scroll) and up to 73 at worst. With ours, the median error on held-out bands is 0.1 to 0.6 voxels (20 scrolls). 17 of them bend: there the bend predicted unseen bands better than one matrix, and is stored in the organisers' spline format. 11 have the step. For two of the 21 scan pairs, PHerc 0172 and 0306B, the organisers have published their own link (checked 25 December 2026).
 
 **Against the organisers.** On PHerc 0306B they published the same surface on both scans. We measured both versions at the same 80 random places: theirs is 0.78 voxels off (95% within 1.15), ours 0.41 (95% within 0.55). Most of that is along the sheet: across it, which matters most for ink, both are about 0.2 off. Over the whole scroll their link leaves 0.81 voxels and ours 0.33, but near the jump described below ours has more large errors (95% within 1.95, against 1.53).
 
@@ -84,8 +84,8 @@ carryover surface mine.tifxyz moved.tifxyz --link link.json --to NEW_ID
 | PHerc 0211 | 1 | 16 of 16 | 0.17 | 0.17 | 0.0% |
 | PHerc 0306B | 1 | 16 of 16 | 0.40 | 0.40 | 0.0% |
 | PHerc 0343 | 1 | 16 of 16 | 0.21 | 0.21 | 0.0% |
-| PHerc 0343P | 8 | 124 of 128 | 0.30 | 0.42 | 0.0% |
-| PHerc 0814 | 26 | 416 of 416 | 0.13 | 0.20 | 0.0% |
+| PHerc 0343P | 8 | 124 of 128 | 0.12 | 0.30 | 0.0% |
+| PHerc 0814 | 26 | 416 of 416 | 0.11 | 0.15 | 0.0% |
 | PHerc 1447 | 18 | 181 of 288 | 0.16 | 0.25 | 0.0% |
 
 **Ink reading.** The same public ink model ([Studio](https://github.com/priyankaranke/vesuvius-studio-multiscroll-cpt), unchanged) read one 11 × 7 mm area per scroll. The numbers are the correlation with a reference ink map.
@@ -99,7 +99,7 @@ carryover surface mine.tifxyz moved.tifxyz --link link.json --to NEW_ID
 | PHerc 0211 | 0.68 | 0.31 | **0.66** |
 | PHerc 0306B | 0.71 | 0.63 | **0.69** |
 
-The areas were picked because the reference shows the most ink there. The references are ink-model maps, not human readings: from the 2.4 µm scan for PHerc 0814 and 0139, and from the old scan itself for 0211 and 0306B, which favours the old scan there. The layer order was chosen on the old scan. The pictures and numbers were made with an earlier version of the links, before the bend and the step were added.
+The areas were picked because the reference shows the most ink there. The references are ink-model maps, not human readings: from the 2.4 µm scan for PHerc 0814 and 0139, and from the old scan itself for 0211 and 0306B, which favours the old scan there. The layer order was chosen on the old scan. The pictures and numbers were made with an earlier version of the links, before the bend and the step were added, and the reference maps were placed up to 0.2 mm off. We are redoing this test on pieces with reviewed letters.
 
 This is one area per scroll, so read it as a demonstration, not a benchmark. How much is lost without moving depends on how far the scans have drifted at that height: PHerc 0814 loses nearly everything, PHerc 0139 little.
 <!--/r-->
@@ -119,7 +119,7 @@ Links are stored in the organisers' `transform.json` format (schema 1.1 and 1.3)
 
 *Each dot is one patch of papyrus matched between the old and the new scan. After the best matrix and with the jump left in, its position along the scroll drifts by about 2.5 voxels and then snaps back, once per turn of the scan.*
 
-Ten of the older 8.6 µm scans show this jump against their new reconstruction: PHerc 0009B, 0175B, 0268, 0306B, 0343, 0483A, 0490A, 0490B, 1218 and 1447. A turn is about 1,054 slices, and the jump lies on a spiral surface, so it is easy to miss. The older 9.4 µm scans we compared do not show it.
+Eleven of the older 8.6 µm scans show this jump against their new reconstruction: PHerc 0009B, 0175B, 0268, 0306B, 0343, 0343P, 0483A, 0490A, 0490B, 1218 and 1447. A turn is about 1,054 slices, and the jump lies on a spiral surface, so it is easy to miss. The older 9.4 µm scans we compared do not show it.
 
 Carryover fits the spiral and takes the jump out. On published surfaces that brings PHerc 0009B from 0.76 to 0.14 voxels, and PHerc 1447 from 0.70 to 0.16. The code is in `carryover/helix.py`, and the pitch, centre, phase and size are stored with each link.
 
