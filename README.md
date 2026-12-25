@@ -76,7 +76,7 @@ carryover surface mine.tifxyz moved.tifxyz --link link.json --to NEW_ID
 ## How well it works
 
 <!--r-->
-**The links.** Without a link, matched papyrus is 7 to 37 voxels away (median per scroll) and up to 73 at worst. With ours, the median error on held-out bands is 0.1 to 0.6 voxels (20 scrolls). 16 of them bend: there the bend predicted unseen bands better than one matrix, and is stored in the organisers' spline format. 11 have the step. For two of the 21 scan pairs, PHerc 0172 and 0306B, the organisers have published their own link (checked 25 December 2026).
+**The links.** Without a link, matched papyrus is 7 to 37 voxels away (median per scroll) and up to 73 at worst. With ours, the median error on held-out bands is 0.1 to 0.6 voxels (20 scrolls). 16 of them bend: there the bend predicted unseen bands better than one matrix, and is stored in the organisers' spline format. 11 have the step. For two of the 21 scan pairs, PHerc 0172 and 0306B, the organisers have published their own link (checked 25 December 2026). For 19 pairs two other people have published links as well, see [Other tools](#other-tools).
 
 **Against the organisers.** On PHerc 0306B they published the same surface on both scans. We measured both versions at the same 80 random places: theirs is 0.78 voxels off (95% within 1.15), ours 0.41 (95% within 0.55). Most of that is along the sheet: across it, which matters most for ink, both are about 0.2 off. Over the whole scroll their link leaves 0.81 voxels and ours 0.32, but near the jump described below ours has more large errors (95% within 1.81, against 1.53).
 
@@ -126,7 +126,7 @@ Links are stored in the organisers' `transform.json` format (schema 1.1 and 1.3)
 
 *Each dot is one patch of papyrus matched between the old and the new scan. After the best matrix and with the jump left in, its position along the scroll drifts by about 2.5 voxels and then snaps back, once per turn of the scan.*
 
-Eleven of the older 8.6 µm scans show this jump against their new reconstruction: PHerc 0009B, 0175B, 0268, 0306B, 0343, 0343P, 0483A, 0490A, 0490B, 1218 and 1447. A turn is about 1,054 slices, and the jump lies on a spiral surface, so it is easy to miss. The older 9.4 µm scans we compared do not show it.
+Eleven of the older 8.6 µm scans show this jump against their new reconstruction: PHerc 0009B, 0175B, 0268, 0306B, 0343, 0343P, 0483A, 0490A, 0490B, 1218 and 1447. A turn is about 1,054 slices, and the jump lies on a spiral surface, so it is easy to miss. The older 9.4 µm scans we compared do not show it. Three of them (PHerc 0125, 0211 and 0257) instead miss single slices, a shift of one voxel that Carryover does not correct; [vctomo-align](https://github.com/AndreasHad04/vctomo-align) found this, and our landmarks agree.
 
 Carryover fits the spiral and takes the jump out. On published surfaces that brings PHerc 0009B from 0.76 to 0.14 voxels, and PHerc 1447 from 0.70 to 0.17. The code is in `carryover/helix.py`, and the pitch, centre, phase and size are stored with each link.
 
@@ -134,7 +134,14 @@ Carryover fits the spiral and takes the jump out. On published surfaces that bri
 
 The jump is not perfectly sharp. Within about 100 slices of it, a fifth of the scroll's height, the old scan seems to blend two turns, and a second, independent matching method finds a median error of 0.5 to 1 voxel there on PHerc 0009B and 0343P, against 0.2 farther away. Right at the jump a place can end up on its wrong side and be off by the full 2.5 voxels.
 
-## What the organisers' tools already do
+## Other tools
+
+Two public repositories solve the same problem for 19 of the 21 pairs, and we found them only after building this one:
+
+- [vctomo-align](https://github.com/AndreasHad04/vctomo-align) moves meshes, their labels and points in both directions and has 103 moved segments to download. It found the same once-per-turn pattern in the 8.64 µm scans, with one formula for all of them.
+- [scroll-relink](https://github.com/milosontheGIT/scroll-relink) measures links by itself, moves traces, and also links four other scan pairs.
+
+What Carryover has besides: whole prediction and label volumes (OME-Zarr), links from the 2.4 µm scans joined with the organisers' ones, PHerc 0172 and 0306B, a link fitted per scroll in the format's own spline, and training pieces for ink models with a position grade.
 
 `foundation/volume-registration` in the villa repository measures links with a person in the loop, starting from a rough transform, and VC3D can show or render a surface through such a link. Use them when you need a reviewed link. Carryover adds the measured links for these 21 pairs, a start that needs no rough transform, and file conversion in bulk. For PHerc 0172 Carryover ships the organisers' own link, because it is better than ours. For PHerc 0306B it ships ours, because it takes out the step.
 
