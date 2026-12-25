@@ -8,7 +8,7 @@
  "held_out": "each 512-slice band predicted without its own points, 5 folds, choices made without them too",
  "error": {
   "median": 0.278,
-  "p95": 0.927
+  "p95": 0.8
  },
  "error_matrix_only": {
   "median": 0.77,

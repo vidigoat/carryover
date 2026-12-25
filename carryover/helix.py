@@ -7,6 +7,7 @@ The scan path has two ends: before its first and after its last full turn there 
 numbers, and floor(turn) is kept between them."""
 import numpy as np
 
+USUAL = 1054                                                            # slices per turn of the 8.6 um scans; tried beside the best one found
 MARGIN = 0.01                                                           # an end must improve the fit by this share
 
 
@@ -54,12 +55,17 @@ def fit(X, Y, pitches=(300, 3000), start=None):
                 k = np.linalg.lstsq(b, r, rcond=None)[0]
                 best.append((float(((r - b @ k) ** 2).mean()), s, P))
         _, s, P = min(best)
-        q0 = min(([P / 1e3, c[0] / 1e3, c[1] / 1e3, f] for f in np.arange(0, 1, 0.05)), key=lambda q: cost(q, s))
+        Q = [min(([p / 1e3, c[0] / 1e3, c[1] / 1e3, f] for f in np.arange(0, 1, 0.05)), key=lambda q: cost(q, s)) for p in {P, USUAL}]
     else:
-        s, q0 = start["sign"], [start["pitch"] / 1e3, start["centre"][0] / 1e3, start["centre"][1] / 1e3, start["phase"]]
-    for size in (1.0, 0.3):
-        S = np.array([q0] * 5) + size * np.r_[np.zeros((1, 4)), np.diag([0.004, 0.4, 0.4, 0.05])]
-        q0 = minimize(cost, q0, args=(s,), method="Nelder-Mead", options=dict(initial_simplex=S, maxiter=300, xatol=1e-5, fatol=1e-6)).x
+        s, Q = start["sign"], [[start["pitch"] / 1e3, start["centre"][0] / 1e3, start["centre"][1] / 1e3, start["phase"]]]
+    ends = []
+    for q in Q:
+        for size in (1.0, 0.3):
+            S = np.array([q] * 5) + size * np.r_[np.zeros((1, 4)), np.diag([0.004, 0.4, 0.4, 0.05])]
+            m = minimize(cost, q, args=(s,), method="Nelder-Mead", options=dict(initial_simplex=S, maxiter=300, xatol=1e-5, fatol=1e-6))
+            q = m.x
+        ends.append((m.fun, list(q)))
+    q0 = min(ends)[1]
     h = _make(q0, s)
     k = np.floor(turn(X, h))
     loss = lambda t: float(np.log1p((_linear(X, Y, dict(h, turns=t))[1] / 0.3) ** 2).mean())
