@@ -1,0 +1,28 @@
+{
+ "moving_volume": "20261223201402-9.362um-1.2m-113keV-vctomo-pag1000-masked-fast-q1-c64-v0.3.2.vcd3d.zarr",
+ "fixed_volume": "20250821151803-9.362um-1.2m-113keV-masked.zarr",
+ "made_by": "carryover 0.1.0",
+ "landmarks": "phase correlation of 96^3 raw CT blocks at level 0",
+ "points": 672,
+ "used": 669,
+ "held_out": "each 512-slice band predicted without its own points, 5 folds, choices made without them too",
+ "error": {
+  "median": 0.213,
+  "p95": 0.594
+ },
+ "error_matrix_only": {
+  "median": 0.358,
+  "p95": 0.851
+ },
+ "bend": 0.1,
+ "step_per_turn": null,
+ "no_link": {
+  "median": 28.14,
+  "max": 52.74
+ },
+ "moving_z_covered": [
+  1426.0678,
+  19332.7318
+ ],
+ "scroll": "PHerc0211"
+}
