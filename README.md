@@ -126,7 +126,7 @@ Links are stored in the organisers' `transform.json` format (schema 1.1 and 1.3)
 
 *Each dot is one patch of papyrus matched between the old and the new scan. After the best matrix and with the jump left in, its position along the scroll drifts by about 2.5 voxels and then snaps back, once per turn of the scan.*
 
-Eleven of the older 8.6 µm scans show this jump against their new reconstruction: PHerc 0009B, 0175B, 0268, 0306B, 0343, 0343P, 0483A, 0490A, 0490B, 1218 and 1447. A turn is about 1,054 slices, and the jump lies on a spiral surface, so it is easy to miss. The older 9.4 µm scans we compared do not show it. Three of them (PHerc 0125, 0211 and 0257) instead miss single slices, a shift of one voxel that Carryover does not correct; [vctomo-align](https://github.com/AndreasHad04/vctomo-align) found this, and our landmarks agree.
+Eleven of the older 8.6 µm scans show this jump against their new reconstruction: PHerc 0009B, 0175B, 0268, 0306B, 0343, 0343P, 0483A, 0490A, 0490B, 1218 and 1447. A turn is about 1,054 slices, and the jump lies on a spiral surface, so it is easy to miss. We found it on our own, but [vctomo-align](https://github.com/AndreasHad04/vctomo-align) published the same pattern first, with one formula for all these scans. The older 9.4 µm scans we compared do not show it. Three of them (PHerc 0125, 0211 and 0257) instead miss single slices, a shift of one voxel that Carryover does not correct; [vctomo-align](https://github.com/AndreasHad04/vctomo-align) found this, and our landmarks agree.
 
 Carryover fits the spiral and takes the jump out. On published surfaces that brings PHerc 0009B from 0.76 to 0.14 voxels, and PHerc 1447 from 0.70 to 0.17. The code is in `carryover/helix.py`, and the pitch, centre, phase and size are stored with each link.
 
@@ -136,7 +136,7 @@ The jump is not perfectly sharp. Within about 100 slices of it, a fifth of the s
 
 ## Other tools
 
-Two public repositories solve the same problem for 19 of the 21 pairs, and we found them only after building this one:
+Two public repositories solve the same problem for 19 of the 21 pairs, and both were public before this one; we found them only afterwards:
 
 - [vctomo-align](https://github.com/AndreasHad04/vctomo-align) moves meshes, their labels and points in both directions and has 103 moved segments to download. It found the same once-per-turn pattern in the 8.64 µm scans, with one formula for all of them.
 - [scroll-relink](https://github.com/milosontheGIT/scroll-relink) measures links by itself, moves traces, and also links four other scan pairs.
