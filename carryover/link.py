@@ -59,6 +59,18 @@ class Link:
         h = self.step and self.step[0]
         return lambda p: p @ A.T + t + (helix.offset(p, h) if h else 0)
 
+    def flat(self, lo, hi):
+        """(A, t) of the affine that equals the whole link over the box lo..hi (x, y, z), or None if the jump runs through it."""
+        m = (np.asarray(lo, float) + hi) / 2
+        A, t = self.local(m)
+        if self.step is None:
+            return A, t
+        f = helix.flat(self.step[0], lo, hi)
+        if f is None:
+            return None
+        s = np.asarray(self.step[0]["step"], float)
+        return A + np.outer(s, f[0]), t + s * (f[1] - f[0] @ m)
+
     def inverse(self):
         if self.spline is not None and self.back is None:
             raise ValueError(f"link {self.src[:14]} to {self.dst[:14]} bends but its file holds no inverse (schema 1.3 has one)")
@@ -121,6 +133,9 @@ class Chain:
 
     def inverse(self):
         return Chain([l.inverse() for l in self.links[::-1]])
+
+    def flat(self, lo, hi):
+        return self.local((np.asarray(lo, float) + hi) / 2) if self.step is None else None
 
     def near(self, at):
         f, c = [], np.asarray(at, float)

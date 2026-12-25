@@ -25,6 +25,20 @@ def offset(p, h):
     return saw(p, h)[..., None] * np.asarray(h["step"], float)
 
 
+def flat(h, lo, hi):
+    """(gradient, value at the middle) of the saw over the box lo..hi (x, y, z), or None where that is not good to 0.02 of a turn's step:
+    the jump runs through the box, or the axis is near."""
+    lo, hi, c = np.asarray(lo, float), np.asarray(hi, float), np.asarray(h["centre"], float)
+    m, r = (lo + hi) / 2, np.linalg.norm((hi - lo)[:2]) / 2
+    d = m[:2] - c
+    if np.linalg.norm(d) < 3 * r + 1 or (d[0] < r and abs(d[1]) < r + 1):              # the angle starts anew at the left of the axis
+        return None
+    k = np.floor(turn(np.stack(np.meshgrid(*zip(lo, hi), indexing="ij"), -1).reshape(-1, 3), h)).clip(*h.get("turns", (-np.inf, np.inf)))
+    if k.min() != k.max():
+        return None
+    return np.r_[np.array([d[1], -d[0]]) * h["sign"] / (2 * np.pi * (d @ d)), 1 / h["pitch"]], float(saw(m, h))
+
+
 def _linear(X, Y, h, rounds=5):
     B = np.c_[X / 1e4, np.ones(len(X)), saw(X, h)]
     w = np.ones(len(X))

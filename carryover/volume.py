@@ -1,15 +1,17 @@
 """Minimal volume access: OME-Zarr v2 (blosc or raw) and the sharded `.vcd3d.zarr` volumes, on disk or over https, plus a zarr v2 writer.
 Blocks are always (z, y, x), half-open."""
+import http.client
 import itertools
 import json
 import os
+import ssl
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
-from functools import lru_cache
+from collections import OrderedDict
+from concurrent.futures import Future, ThreadPoolExecutor
 
 import numcodecs
 import numpy as np
@@ -17,7 +19,45 @@ import numpy as np
 BUCKET = "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/"
 
 
+_idle = {}                                                              # (process, host) -> connections that stay open
+
+
+def _again(url, span):
+    """(status, body) over an open connection, three times faster than a new one per chunk; None when that does not work out."""
+    u = urllib.parse.urlsplit(url)
+    if u.scheme != "https":
+        return None
+    idle, c = _idle.setdefault((os.getpid(), u.netloc), []), None
+    try:
+        c = idle.pop()
+    except IndexError:
+        p = urllib.request.getproxies().get("https")
+        p = urllib.parse.urlsplit(p if "://" in p else "http://" + p) if p and not urllib.request.proxy_bypass(u.hostname) else None
+        if p and (p.scheme != "http" or p.username):
+            return None
+        c = http.client.HTTPSConnection(*((p.hostname, p.port or 80) if p else (u.hostname, u.port)), timeout=60, context=ssl.create_default_context())
+        if p:
+            c.set_tunnel(u.hostname, u.port or 443)
+    try:
+        c.request("GET", u.path + ("?" + u.query if u.query else ""), headers={"Range": "bytes=" + span} if span else {})
+        r = c.getresponse()
+        b = r.read()
+        if r.will_close:
+            c.close()
+        else:
+            idle.append(c)
+        return r.status, b
+    except (OSError, http.client.HTTPException):
+        c.close()
+        return None
+
+
 def _http(url, span=None, tries=6):
+    r = _again(url, span)
+    if r and r[0] == 404:
+        return None
+    if r and r[0] == (206 if span else 200):
+        return r[1]
     err = None
     for k in range(tries):
         try:
@@ -31,6 +71,37 @@ def _http(url, span=None, tries=6):
             err = e
         time.sleep(0.5 * 2 ** k)
     raise IOError(f"{url}: {err}")
+
+
+def once(f, size):
+    """`f` with its last `size` results kept. Threads that ask for the same key at the same time share one call."""
+    kept, busy, lock = OrderedDict(), {}, threading.Lock()
+
+    def get(k):
+        with lock:
+            if k in kept:
+                kept.move_to_end(k)
+                return kept[k]
+            w, first = busy.get(k), k not in busy
+            if first:
+                w = busy[k] = Future()
+        if not first:
+            return w.result()
+        try:
+            v = f(k)
+        except BaseException as e:
+            with lock:
+                del busy[k]
+            w.set_exception(e)
+            raise
+        with lock:
+            del busy[k]
+            kept[k] = v
+            if len(kept) > size:
+                kept.popitem(last=False)
+        w.set_result(v)
+        return v
+    return get
 
 
 class Store:
@@ -89,7 +160,7 @@ class Volume:
             self.chunks = tuple(q["chunk_shape"])
             self.per = tuple(x // y for x, y in zip(a["chunk_grid"]["configuration"]["chunk_shape"], self.chunks))
             self._lock, self._index = threading.Lock(), {}
-        self.chunk = lru_cache(max(8, int(cache_mb * 2 ** 20 / (np.prod(self.chunks) * self.dtype.itemsize))))(self._chunk)
+        self.chunk = once(self._chunk, max(8, int(cache_mb * 2 ** 20 / (np.prod(self.chunks) * self.dtype.itemsize))))
 
     def _shard(self, S):
         with self._lock:

@@ -114,22 +114,26 @@ def points(src, out, link):
     return dict(points=n, outside_measured=unmeasured(link, np.array(was), np.array(now)) if n else None)
 
 
-def resample(read, shape_src, link, lo, hi, order=1):
+def resample(read, shape_src, link, lo, hi, order=1, cell=None):
     """Block [lo, hi) of the target grid (z, y, x) from a source volume. `read(lo, hi)` returns source voxels in z, y, x.
-    The link is evaluated as one local affine at the block centre; keep blocks at 256 voxels or less when the link bends."""
+    The link is evaluated as one local affine at the block centre; keep blocks at 256 voxels or less when the link bends.
+    `cell`: (lo, hi) of a larger block that this one is part of; its affine is used, so the parts fit together exactly."""
     from scipy import ndimage as ni
     lo, hi = np.asarray(lo, int), np.asarray(hi, int)
-    back, mid = link.inverse(), ((lo + hi - 1) / 2)[::-1]
-    A, t = back.local(mid)                                              # target xyz -> source xyz
+    a, b = (np.asarray(v, int)[::-1] for v in cell or (lo, hi))
+    back, mid = link.inverse(), (a + b - 1) / 2
+    A, t = back.flat(a, b - 1) or (None, None)                          # target xyz -> source xyz
     g = None
-    if back.step is not None:                                           # a step runs through the block somewhere: place every voxel by itself
+    if A is None:                                                       # the step runs through the block: place every voxel by itself
         g = back.near(mid)(np.stack(np.meshgrid(*[np.arange(a, b, dtype=float) for a, b in zip(lo, hi)], indexing="ij"), -1)[..., ::-1])[..., ::-1]
-    P = [2, 1, 0]
-    A, t = A[np.ix_(P, P)], t[P]
+    else:
+        P = [2, 1, 0]
+        A, t = A[np.ix_(P, P)], t[P]
     corners = np.stack(np.meshgrid(*[(lo[d], hi[d] - 1) for d in range(3)], indexing="ij"), -1).reshape(-1, 3)
     c = corners @ A.T + t if g is None else g.reshape(-1, 3)
-    a = np.maximum(np.floor(c.min(0)).astype(int) - 1, 0)
-    b = np.minimum(np.ceil(c.max(0)).astype(int) + 2, shape_src)
+    more = 8 if order > 1 else 0                                        # a cubic spline looks further than its 4 nearest voxels
+    a = np.maximum(np.floor(c.min(0)).astype(int) - 1 - more, 0)
+    b = np.minimum(np.ceil(c.max(0)).astype(int) + 2 + more, shape_src)
     if (b <= a).any():
         return None
     s = read(a, b)
@@ -137,9 +141,12 @@ def resample(read, shape_src, link, lo, hi, order=1):
         return None
     v = s if order == 0 else s.astype(np.float32)
     if g is None:
-        o = ni.affine_transform(v, A, A @ lo + t - a, tuple(hi - lo), order=order, mode="constant", cval=0)
+        put = lambda v, order: ni.affine_transform(v, A, A @ lo + t - a, tuple(hi - lo), order=order, mode="constant", cval=0)
     else:
-        o = ni.map_coordinates(v, np.moveaxis(g - a, -1, 0), order=order, mode="constant", cval=0)
+        put = lambda v, order: ni.map_coordinates(v, np.moveaxis(g - a, -1, 0), order=order, mode="constant", cval=0)
+    o = put(v, order)
+    if order > 1:                                                       # a spline rings: keep it out of the blanked surroundings
+        o[put((s != 0).astype(np.float32), 1) == 0] = 0
     if s.dtype == bool:
         return o >= 0.5
     if order and s.dtype.kind in "ui":
@@ -165,21 +172,25 @@ def _source(src, link):
 
 
 class Scaled:
-    """A link whose source voxels are `k` times larger than the volume's (voxel centres aligned as in OME-Zarr pyramids)."""
+    """A link whose source voxels are `k` times larger than the volume's, and its target voxels `g` times. Voxel centres are aligned as in
+    the pyramids of the open data: every level is the mean of 2x2x2 voxels, so voxel i of level n is centred at (i + 1/2) * 2^n - 1/2."""
 
-    def __init__(self, link, k):
-        self.link, self.k, self.src, self.dst, self.step = link, k, link.src, link.dst, link.step
+    def __init__(self, link, k, g=1):
+        self.back, self.k, self.g = link.inverse(), k, g
 
     def inverse(self):
         return self
 
-    def local(self, xyz):                                               # target -> scaled source
-        A, t = self.link.inverse().local(xyz)
-        return A / self.k, (t - (self.k - 1) / 2) / self.k
+    def up(self, xyz):
+        return np.asarray(xyz, float) * self.g + (self.g - 1) / 2
+
+    def flat(self, lo, hi):                                             # scaled target -> scaled source
+        f = self.back.flat(self.up(lo), self.up(hi))
+        return f and (f[0] * self.g / self.k, (f[0].sum(1) * (self.g - 1) / 2 + f[1] - (self.k - 1) / 2) / self.k)
 
     def near(self, xyz):
-        f = self.link.inverse().near(xyz)
-        return lambda p: (f(p) - (self.k - 1) / 2) / self.k
+        f = self.back.near(self.up(xyz))
+        return lambda p: (f(self.up(p)) - (self.k - 1) / 2) / self.k
 
 
 def volume(src, out, link, target, box=None, order=1, chunk=128, levels=5, workers=4, scale=None, log=print):
@@ -209,4 +220,4 @@ def volume(src, out, link, target, box=None, order=1, chunk=128, levels=5, worke
 
     write_ome(out, make, shape, v.dtype, chunk, levels, lo, hi, workers, log=log, reduce="max" if order == 0 or v.dtype == bool else "mean",
               meta={"carryover": dict(version=_version(), source=str(src), source_level=pick, target_volume=link.dst, source_volume=link.src,
-                                      matrix_xyz=link.matrix[:3].tolist(), box_zyx=[list(map(int, lo)), list(map(int, hi))], interpolation="nearest" if order == 0 else "linear")})
+                                      matrix_xyz=link.matrix[:3].tolist(), box_zyx=[list(map(int, lo)), list(map(int, hi))], interpolation={0: "nearest", 1: "linear"}.get(order, "cubic"))})

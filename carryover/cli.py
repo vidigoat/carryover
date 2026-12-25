@@ -41,6 +41,17 @@ def main(argv=None):
     q.add_argument("--labels", action="store_true", help="nearest neighbour, for class labels")
     q.add_argument("--source-scale", type=int, help="voxel size of the source in voxels of its volume, if it cannot be worked out")
     q.add_argument("--levels", type=int, default=5); q.add_argument("--workers", type=int, default=4)
+    q = s.add_parser("serve", help="show the new scan in the voxels of the old one as an OME-Zarr on this computer, so nothing needs to be moved")
+    q.add_argument("scroll", nargs="?", help="e.g. PHerc0814")
+    q.add_argument("--frame", choices=["old", "new"], default="old", help="whose voxels to use. old: the new scan in old voxels (default); new: the old scan in new voxels")
+    q.add_argument("--port", type=int, default=8740); q.add_argument("--host", default="127.0.0.1", help="default: only this computer can connect")
+    q.add_argument("--old", help="old volume, if not the one of the shipped link (id, path, https address or bucket key)")
+    q.add_argument("--new", help="new volume, likewise"); q.add_argument("--link", help="transform.json between the two, as carryover register writes it")
+    q.add_argument("--cache", help="folder for finished chunks; default: ~/.cache/carryover"); q.add_argument("--cache-gb", type=float, default=10, help="its largest size; 0: none")
+    q.add_argument("--threads", type=int, default=4, help="chunks computed at the same time"); q.add_argument("--cors", action="store_true", help="let web pages read it, for Neuroglancer")
+    q.add_argument("--cubic", action="store_true", help="cubic instead of linear interpolation: keeps more of the finest detail, two to five times the computing")
+    q.add_argument("--save", metavar="OUT", help="do not serve: write the region of --box to this OME-Zarr")
+    q.add_argument("--box", type=int, nargs=6, metavar=("Z0", "Z1", "Y0", "Y1", "X0", "X1"), help="with --save, in voxels of the frame")
     q = s.add_parser("check", help="measure how well a moved surface fits the target scan, from the CT itself")
     q.add_argument("before"); q.add_argument("after"); q.add_argument("--old", help="volume of `before`, if the surface does not say")
     q.add_argument("--new", help="volume of `after`, if the surface does not say"); q.add_argument("--places", type=int, default=40)
@@ -163,6 +174,8 @@ def run(a):
         l = _link(a)
         items.volume(a.input, a.output, l, published.resolve(a.target or l.dst[:14]), a.box, 0 if a.labels else 1, levels=a.levels, workers=a.workers, scale=a.source_scale)
         return 0
+    if a.cmd == "serve":
+        return _serve(a)
     if a.cmd == "check":
         known = {v[:14] for k in link.catalogue() for v in (k.src, k.dst)}
         a.old, a.new = a.old or _source(a.before, known), a.new or _source(a.after, known)
@@ -188,6 +201,26 @@ def run(a):
         register.save(a.output, t, r)
         print(json.dumps(r, indent=1))
         return 0
+
+
+def _serve(a):
+    from . import aligned, items, serve
+    p = aligned.pair(a.scroll, a.frame, a.old, a.new, a.link)
+    if bool(a.save) != bool(a.box):
+        raise ValueError("--save and --box go together")
+    if a.save:
+        items.volume(p[0], a.save, p[2], p[1], a.box, 3 if a.cubic else 1, workers=a.threads, scale=1)
+        return 0
+    s = serve.server(*p, a.port, a.host, a.cache, a.cache_gb, a.threads, a.cors, a.cubic)
+    v = s.chunks.volumes[0]
+    print(f"volume {p[2].src[:14]} in the voxels of {p[2].dst[:14]}: {len(s.chunks.volumes)} levels, {v.shape} voxels (z, y, x)\nOpen this address:\n\n  {s.url}\n\nCtrl-C stops it.", flush=True)
+    try:
+        s.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        s.server_close()
+    return 0
 
 
 def _warn(r):

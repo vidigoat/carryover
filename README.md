@@ -16,13 +16,14 @@ Carryover holds a measured link between the old and the new scan for all 21 scro
 | Surface, fibre or label predictions (OME-Zarr) | `carryover volume` |
 | Point collections, umbilicus | `carryover points` |
 | Ink labels, and you want to train on the new scan | `carryover dataset PHerc0814` |
+| Anything on the old scan, and you do not want to convert it | `carryover serve PHerc0814` |
 | Nothing yet: every published surface of a scroll | `carryover published PHerc0814 out/` |
 
 The grid of a surface does not change, so **ink labels and flattened images keep fitting it**. That turns the published labels into training data for the new scans.
 
 Work made on the finer 2.4 µm scans moves too: Carryover joins its links with the organisers' links (give both `--from` and `--to`).
 
-**Ready to load:** [149 published surfaces of eight scrolls on the new scans](https://github.com/vidigoat/carryover/tree/surfaces), each with its measured fit.
+**Ready to load:** [149 published surfaces of eight scrolls on the new scans](https://github.com/vidigoat/carryover/tree/surfaces), each with its measured fit, and the 8,371 [ATLAS-15k](https://huggingface.co/datasets/Qualzz20/ATLAS-15k) patches (Samir Lerognon, MIT) that lie on 19 of these scrolls, checked one by one: 0.15 voxels off in the median, 95% within 0.47.
 
 ## Install
 
@@ -68,6 +69,7 @@ carryover dataset PHerc0814 20260226000000 out/        # layers of the new scan 
 carryover surface mine.tifxyz moved.tifxyz --link link.json --to NEW_ID
 ```
 
+- **Without moving anything:** `carryover serve PHerc0814` shows the new scan in the voxels of the old one as an OME-Zarr on your computer, so old surfaces, labels and predictions fit as they are. In Python: `aligned.open("PHerc0814")[z0:z1, y0:y1, x0:x1]`. [How to use it, and what was tested](docs/serve.md).
 - **Training data:** `carryover dataset PHerc0814` lists the pieces with an ink label and says what kind of label each has. [What the labels are, and what is in the files](docs/dataset.md).
 - **Volumes** are given as an id of a linked scroll, a bucket key, an https address or a local folder. Plain OME-Zarr and `.vcd3d.zarr` both work.
 - **Going back:** swap `--from` and `--to`, or add `--inverse`.
@@ -141,7 +143,7 @@ Two public repositories solve the same problem for 19 of the 21 pairs, and both 
 - [vctomo-align](https://github.com/AndreasHad04/vctomo-align) moves meshes, their labels and points in both directions and has 103 moved segments to download. It found the same once-per-turn pattern in the 8.64 µm scans, with one formula for all of them.
 - [scroll-relink](https://github.com/milosontheGIT/scroll-relink) measures links by itself, moves traces, and also links four other scan pairs.
 
-What Carryover has besides: whole prediction and label volumes (OME-Zarr), links from the 2.4 µm scans joined with the organisers' ones, PHerc 0172 and 0306B, a link fitted per scroll in the format's own spline, and training pieces for ink models with a position grade.
+What Carryover has besides: the new scan shown live in old voxels (`carryover serve`), whole prediction and label volumes (OME-Zarr), links from the 2.4 µm scans joined with the organisers' ones, PHerc 0172 and 0306B, a link fitted per scroll in the format's own spline, and training pieces for ink models with a position grade.
 
 `foundation/volume-registration` in the villa repository measures links with a person in the loop, starting from a rough transform, and VC3D can show or render a surface through such a link. Use them when you need a reviewed link. Carryover adds the measured links for these 21 pairs, a start that needs no rough transform, and file conversion in bulk. For PHerc 0172 Carryover ships the organisers' own link, because it is better than ours. For PHerc 0306B it ships ours, because it takes out the step.
 
