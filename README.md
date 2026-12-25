@@ -20,7 +20,9 @@ Carryover holds a measured link between the old and the new scan for all 21 scro
 
 The grid of a surface does not change, so **ink labels and flattened images keep fitting it**. That turns the published labels into training data for the new scans.
 
-Work made on the finer 2.4 µm scans moves too: Carryover joins its links with the organisers' links by itself.
+Work made on the finer 2.4 µm scans moves too: Carryover joins its links with the organisers' links (give both `--from` and `--to`).
+
+**Ready to load:** [149 published surfaces of eight scrolls on the new scans](https://github.com/vidigoat/carryover/tree/surfaces), each with its measured fit.
 
 ## Install
 
@@ -28,7 +30,7 @@ Work made on the finer 2.4 µm scans moves too: Carryover joins its links with t
 pip install git+https://github.com/vidigoat/carryover
 ```
 
-Python 3.10 or newer, no GPU. Scans are read from the open data as needed.
+Python 3.12 or newer, no GPU. Scans are read from the open data as needed.
 
 ## Use
 
@@ -74,7 +76,7 @@ carryover surface mine.tifxyz moved.tifxyz --link link.json --to NEW_ID
 ## How well it works
 
 <!--r-->
-**The links.** Without a link, matched papyrus is 6 to 36 voxels away (median per scroll) and up to 73 at worst. With ours, the median error on held-out bands is 0.1 to 0.6 voxels (20 scrolls). 16 of them bend: there the bend predicted unseen bands better than one matrix, and is stored in the organisers' spline format. 11 have the step. For two of the 21 scan pairs, PHerc 0172 and 0306B, the organisers have published their own link (checked 25 December 2026).
+**The links.** Without a link, matched papyrus is 7 to 37 voxels away (median per scroll) and up to 73 at worst. With ours, the median error on held-out bands is 0.1 to 0.6 voxels (20 scrolls). 16 of them bend: there the bend predicted unseen bands better than one matrix, and is stored in the organisers' spline format. 11 have the step. For two of the 21 scan pairs, PHerc 0172 and 0306B, the organisers have published their own link (checked 25 December 2026).
 
 **Against the organisers.** On PHerc 0306B they published the same surface on both scans. We measured both versions at the same 80 random places: theirs is 0.78 voxels off (95% within 1.15), ours 0.41 (95% within 0.55). Most of that is along the sheet: across it, which matters most for ink, both are about 0.2 off. Over the whole scroll their link leaves 0.81 voxels and ours 0.32, but near the jump described below ours has more large errors (95% within 1.81, against 1.53).
 
@@ -130,7 +132,7 @@ Carryover fits the spiral and takes the jump out. On published surfaces that bri
 
 **Where it comes from.** The scanner lifted the scroll slightly further per turn than the scan's record says. The organisers measured this from the raw images of one of these scrolls, PHerc 0343P: 0.32% too far, or 3.4 slices per turn ([their report](https://github.com/ScrollPrize/villa/blob/main/foundation/vc_tomography/docs/explained/helical_pair.html)). Our link for that scroll, measured only from the two finished volumes, gives 0.33%. The new reconstructions use the corrected travel. In the old ones, part of the mismatch shows up as stretch and the rest as the jump. That the old ones used the recorded travel is our conclusion from these numbers.
 
-Within a few voxels of the jump a place can end up on its wrong side and be off by the full 2.5 voxels.
+The jump is not perfectly sharp. Within about 100 slices of it, a fifth of the scroll's height, the old scan seems to blend two turns, and a second, independent matching method finds a median error of 0.5 to 1 voxel there on PHerc 0009B and 0343P, against 0.2 farther away. Right at the jump a place can end up on its wrong side and be off by the full 2.5 voxels.
 
 ## What the organisers' tools already do
 
@@ -162,7 +164,7 @@ Both read only the matrix, without the bend and the step. For our 20 links the m
 
 ## Tests
 
-`pip install pytest`, then `python -m pytest tests`. They run offline in under a minute.
+`pip install pytest`, then `python -m pytest tests`. They run offline in about a minute.
 
 ## Credits
 

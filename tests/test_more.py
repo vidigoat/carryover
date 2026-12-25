@@ -245,5 +245,40 @@ def test_the_scan_and_its_counterpart_are_found_by_themselves(tmp_path):
     d.mkdir()
     assert cli._source(str(d), ids) == "20250804134230"
     (d / "meta.json").write_text('{"target_volume": "20250521151220"}')
-    assert cli._source(str(d), ids) is None                                # the name and the file disagree: ask
+    assert cli._source(str(d), ids) == "20250521151220"                    # meta.json is right when the name says otherwise
     assert cli._source(str(tmp_path / "mine"), ids) is None
+
+
+def test_a_folder_goes_on_after_a_bad_surface(tmp_path, capsys):
+    import json, shutil
+    import numpy as np, tifffile
+    from carryover import cli, link
+    l = [l for l in link.catalogue() if l.info["scroll"] == "PHerc0814"][0]
+    for n, v in (("a", l.dst), ("b", "20250728140407"), ("c", l.dst)):
+        d = tmp_path / "in" / n
+        d.mkdir(parents=True)
+        for k, a in enumerate("xyz"):
+            tifffile.imwrite(d / f"{a}.tif", np.full((4, 4), 3000 + 10 * k, np.float32))
+        json.dump(dict(target_volume=v), open(d / "meta.json", "w"))
+    assert cli.main(["surface", str(tmp_path / "in"), str(tmp_path / "out"), "--from", l.dst[:14]]) == 1
+    assert (tmp_path / "out/a/x.tif").exists() and (tmp_path / "out/c/x.tif").exists() and not (tmp_path / "out/b").exists()
+
+
+def test_points_far_outside_get_a_warning_and_other_json_a_clear_error(tmp_path, capsys):
+    import json
+    from carryover import cli
+    p = tmp_path / "p.json"
+    json.dump(dict(control_points=[dict(x=3000, y=3000, z=999999)]), open(p, "w"))
+    assert cli.main(["points", str(p), str(tmp_path / "o.json"), "--from", "20250804134230"]) == 0
+    assert "warning" in capsys.readouterr().err
+    json.dump(dict(other=1), open(p, "w"))
+    assert cli.main(["points", str(p), str(tmp_path / "q.json"), "--from", "20250804134230"]) == 1
+    assert "control_points" in capsys.readouterr().err
+
+
+def test_register_keeps_existing_files(tmp_path):
+    from carryover import cli
+    f = tmp_path / "l.info.json"
+    f.write_text("keep")
+    assert cli.main(["register", "a", "b", str(tmp_path / "l.json")]) == 1
+    assert f.read_text() == "keep"

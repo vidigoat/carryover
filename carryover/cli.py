@@ -59,11 +59,11 @@ def _source(name, known):
     """The scan a file says it was made on: from its meta.json, or from the volume id in its name."""
     said = []
     for d in [name] + sorted(glob.glob(os.path.join(glob.escape(name), "*")))[:50]:
-        m = os.path.join(d, "meta.json")
+        m, t = os.path.join(d, "meta.json"), None
         if os.path.exists(m):
             with open(m) as f:
-                said.append(str(json.load(f).get("target_volume")))
-        said.append(os.path.basename(d.rstrip("/")))
+                t = json.load(f).get("target_volume")
+        said.append(str(t or os.path.basename(d.rstrip("/"))))
     found = {k for k in known for t in said if k in t}
     return found.pop() if len(found) == 1 else None
 
@@ -124,11 +124,21 @@ def run(a):
         many = [os.path.dirname(f) for f in sorted(glob.glob(os.path.join(a.input, "**", "x.tif"), recursive=True))]
         if not many:
             raise ValueError(f"{a.input}: no tifxyz surface (x.tif, y.tif, z.tif) found")
+        bad = 0
         for d in many:
-            _agrees(d, d, l)
             o = a.output if d == a.input.rstrip("/") else os.path.join(a.output, os.path.relpath(d, a.input))
-            print(json.dumps(dict(surface=d, output=o, **items.surface(d, o, l))))
-        return 0
+            try:
+                _agrees(d, d, l)
+                r = dict(surface=d, output=o, **items.surface(d, o, l))
+            except (ValueError, OSError) as e:
+                if len(many) == 1:
+                    raise
+                bad += 1                                                # one surface from another scan must not stop a folder
+                print(f"skipped: {e}", file=sys.stderr)
+                continue
+            print(json.dumps(r), flush=True)
+            _warn(r)
+        return int(bad > 0)
     if a.cmd == "published":
         return _published(a)
     if a.cmd == "dataset":
@@ -145,7 +155,9 @@ def run(a):
         print(f"{len(found)} pieces with an ink label; the best kind of each is shown")
         return 0
     if a.cmd == "points":
-        print(json.dumps(items.points(a.input, a.output, _link(a))))
+        r = items.points(a.input, a.output, _link(a))
+        print(json.dumps(r))
+        _warn(r)
         return 0
     if a.cmd == "volume":
         l = _link(a)
@@ -166,12 +178,21 @@ def run(a):
         return 0
     if a.cmd == "register":
         from . import register
+        for f in (a.output, a.output.removesuffix(".json") + ".info.json"):
+            if os.path.exists(f):
+                raise FileExistsError(f"{f} exists")
+        os.makedirs(os.path.dirname(os.path.abspath(a.output)), exist_ok=True)
         a.old, a.new = published.resolve(a.old), published.resolve(a.new)
         x, y = register.measure(a.old, a.new, a.bands)
         t, r = register.document(x, y, a.old, a.new)
         register.save(a.output, t, r)
         print(json.dumps(r, indent=1))
         return 0
+
+
+def _warn(r):
+    if r.get("outside_measured"):
+        print(f"warning: {r['outside_measured']:.1%} lies outside the heights where this link was measured, or outside the scan; look before you use it", file=sys.stderr)
 
 
 def _agrees(name, folder, l):
@@ -196,20 +217,28 @@ def _published(a):
     todo = [(l.inverse(), k) for l in link.catalogue() if l.info.get("scroll") == a.scroll for k in published.surfaces(a.scroll, l.dst[:14])]
     if not todo:
         raise ValueError(f"no surface of {a.scroll} is published on the old scan")
+    bad = 0
     for l, key in todo:
         name = key.split("/")[-2]
-        with tempfile.TemporaryDirectory() as t:
-            published.fetch(key, t)
-            o = os.path.join(a.output, name.replace(l.src[:14], l.dst[:14]))
-            if os.path.exists(os.path.join(o, "meta.json")):
-                continue
-            r = dict(surface=name, **items.surface(t, o, l))
-            if a.check:
-                old, new = (published.volume_key(a.scroll, v[:14]) for v in (l.src, l.dst))
-                m, n = check.residual(t, old, o, new, a.check)
-                r.update(check.report(m, n) if len(m) else dict(places_measured=0, places_tried=n))
+        o = os.path.join(a.output, name.replace(l.src[:14], l.dst[:14]))
+        done = os.path.exists(os.path.join(o, "meta.json"))             # written last, so its surface is complete
+        if done and not a.check:
+            continue
+        try:
+            with tempfile.TemporaryDirectory() as t:
+                published.fetch(key, t)
+                r = dict(surface=name, **(dict(already_moved=True) if done else items.surface(t, o, l)))
+                if a.check:
+                    old, new = (published.volume_key(a.scroll, v[:14]) for v in (l.src, l.dst))
+                    m, n = check.residual(t, old, o, new, a.check)
+                    r.update(check.report(m, n) if len(m) else dict(places_measured=0, places_tried=n))
+        except (ValueError, OSError) as e:
+            bad += 1
+            print(f"skipped {name}: {e}", file=sys.stderr)
+            continue
         print(json.dumps(r), flush=True)
-    return 0
+        _warn(r)
+    return int(bad > 0)
 
 
 if __name__ == "__main__":

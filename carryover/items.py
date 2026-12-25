@@ -22,6 +22,16 @@ def _size(link, at):
     return float(abs(np.linalg.det(link.local(at)[0])) ** (1 / 3))
 
 
+def unmeasured(link, p, q):
+    """Share of the places p, moved to q, that lie at heights where the link was not measured, or at negative coordinates. None if not known."""
+    from .link import catalogue
+    for l in catalogue():
+        if {l.src, l.dst} == {link.src, link.dst} and l.info.get("moving_z_covered"):
+            a, b = l.info["moving_z_covered"]
+            z = np.atleast_2d(p if link.src == l.src else q)[:, 2]
+            return round(float(((z < a - 100) | (z > b + 100) | (np.atleast_2d(q) < 0).any(-1)).mean()), 3)
+
+
 def surface(src, out, link):
     """tifxyz folder -> tifxyz folder on the same grid. Invalid vertices stay invalid; every other file is copied."""
     raw = [tifffile.imread(os.path.join(src, a + ".tif")) for a in "xyz"]
@@ -55,7 +65,7 @@ def surface(src, out, link):
     meta["carryover"] = dict(version=_version(), source_volume=link.src, target_volume=link.dst, matrix_xyz=link.matrix[:3].tolist(), spline=link.spline is not None)
     json.dump(meta, open(os.path.join(out, "meta.json"), "w"), indent=1)
     d = np.linalg.norm(q[ok] - p[ok], axis=1)
-    return dict(vertices=int(ok.sum()), median_move_px=float(np.median(d)), max_move_px=float(d.max()))
+    return dict(vertices=int(ok.sum()), median_move_px=float(np.median(d)), max_move_px=float(d.max()), outside_measured=unmeasured(link, p[ok], q[ok]))
 
 
 def _version():
@@ -76,10 +86,12 @@ def points(src, out, link):
     d = _json(src)
     if not isinstance(d, dict):
         d = {}
-    n = 0
+    n, was, now = 0, [], []
     if "control_points" in d:
         for c in d["control_points"]:
-            c["x"], c["y"], c["z"] = link([c["x"], c["y"], c["z"]]).tolist()
+            was.append([c["x"], c["y"], c["z"]])
+            now.append(link(was[-1]).tolist())
+            c["x"], c["y"], c["z"] = now[-1]
             n += 1
         m = d.get("metadata")
         if isinstance(m, dict):                                         # VC3D rescales by these, so they must not name the old volume
@@ -90,14 +102,16 @@ def points(src, out, link):
     elif "collections" in d:
         for c in d["collections"].values():
             for q in c.get("points", {}).values():
-                q["p"] = link(q["p"]).tolist()
+                was.append(q["p"])
+                now.append(link(was[-1]).tolist())
+                q["p"] = now[-1]
                 n += 1
     else:
-        raise ValueError(f"{src}: expected VC3D point collections ({"collections": ...}) or an umbilicus ({"control_points": [{"x", "y", "z"}, ...]})")
+        raise ValueError(f"{src}: expected VC3D point collections, a file with 'collections', or an umbilicus, a file with 'control_points'")
     if os.path.exists(out):
         raise FileExistsError(out)
     json.dump(d, open(out, "w"), indent=1)
-    return dict(points=n)
+    return dict(points=n, outside_measured=unmeasured(link, np.array(was), np.array(now)) if n else None)
 
 
 def resample(read, shape_src, link, lo, hi, order=1):

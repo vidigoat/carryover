@@ -7,7 +7,7 @@ name = "carryover"
 version = "0.1.0"
 description = "Move surfaces, predictions, labels and points between the original Vesuvius scroll scans and their December 2026 reconstructions"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 license = { text = "MIT" }
 dependencies = ["numpy", "scipy", "tifffile", "imagecodecs", "numcodecs", "vc-delta3d>=0.3.2", "matplotlib", "threadpoolctl"]
 
