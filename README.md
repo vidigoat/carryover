@@ -15,6 +15,7 @@ Carryover holds a measured link between the old and the new scan for all 21 scro
 | Surfaces (tifxyz) | `carryover surface` |
 | Surface, fibre or label predictions (OME-Zarr) | `carryover volume` |
 | Point collections, umbilicus | `carryover points` |
+| Ink labels, and you want to train on the new scan | `carryover dataset PHerc0814` |
 | Nothing yet: every published surface of a scroll | `carryover published PHerc0814 out/` |
 
 The grid of a surface does not change, so **ink labels and flattened images keep fitting it**. That turns the published labels into training data for the new scans.
@@ -61,9 +62,11 @@ Values are interpolated. Add `--labels` for class labels, or to keep a 0/255 mas
 carryover points umbilicus.json moved.json --from 20250804134230
 carryover published PHerc0814 out/ --check 16          # every published surface of a scroll
 carryover register OLD_VOLUME NEW_VOLUME link.json     # a scan pair we do not have, about 3 minutes
+carryover dataset PHerc0814 20260226000000 out/        # layers of the new scan with their ink label, to train on
 carryover surface mine.tifxyz moved.tifxyz --link link.json --to NEW_ID
 ```
 
+- **Training data:** `carryover dataset PHerc0814` lists the pieces with an ink label and says what kind of label each has. [What the labels are, and what is in the files](docs/dataset.md).
 - **Volumes** are given as an id of a linked scroll, a bucket key, an https address or a local folder. Plain OME-Zarr and `.vcd3d.zarr` both work.
 - **Going back:** swap `--from` and `--to`, or add `--inverse`.
 - **Safety:** a surface that says it belongs to another volume is refused, and so is a wrong target or an output that holds other data.
@@ -88,18 +91,20 @@ carryover surface mine.tifxyz moved.tifxyz --link link.json --to NEW_ID
 | PHerc 0814 | 26 | 416 of 416 | 0.11 | 0.15 | 0.0% |
 | PHerc 1447 | 18 | 181 of 288 | 0.17 | 0.25 | 0.0% |
 
-**Ink reading.** The same public ink model ([Studio](https://github.com/priyankaranke/vesuvius-studio-multiscroll-cpt), unchanged) read one 11 × 7 mm area per scroll. The numbers are the correlation with a reference ink map.
+**Ink reading.** Ten published pieces on these scrolls have ink labels that the organisers republished after a review. The same public ink model ([Studio](https://github.com/priyankaranke/vesuvius-studio-multiscroll-cpt), unchanged) read 142 blocks of about 2.5 mm on them. Blocks and rules were fixed before scoring. Average precision against the reviewed label, 1 is perfect:
 
-![Ink before and after](docs/ink.png)
-
-| Scroll | Old scan | New scan, surface as it was | New scan, surface moved |
+| Pieces | Old scan | New scan, surface as it was | New scan, surface moved |
 |---|---|---|---|
-| PHerc 0814 | 0.44 | 0.04 | **0.44** |
-| PHerc 0139 | 0.74 | 0.79 | **0.83** |
-| PHerc 0211 | 0.68 | 0.31 | **0.66** |
-| PHerc 0306B | 0.71 | 0.63 | **0.69** |
+| PHerc 0814 (1 piece, 6 blocks) | 0.84 | 0.50 | **0.84** |
+| PHerc 0139 (8 pieces, 112 blocks) | 0.81 | 0.79 | **0.83** |
+| PHerc 0009B (1 piece, 24 blocks) | 0.89 | 0.90 | **0.90** |
+| Mean of the ten pieces | 0.82 | 0.77 | **0.84** |
 
-The areas were picked because the reference shows the most ink there. The references are ink-model maps, not human readings: from the 2.4 µm scan for PHerc 0814 and 0139, and from the old scan itself for 0211 and 0306B, which favours the old scan there. The layer order was chosen on the old scan. The pictures and numbers were made with an earlier version of the links, before the bend and the step were added, and the reference maps were placed up to 0.2 mm off. We are redoing this test on pieces with reviewed letters.
+![Reviewed label and ink readings](docs/ink.png)
+
+Moving the surface gains 0.064 on the new scan (95% interval 0.049 to 0.078). Where the two scans happen to lie close together, as on the PHerc 0009B piece, it changes little. The interval covers other places on these pieces, not other scrolls. The model was trained on all ten pieces on the old scan, and at least five of the labels were drawn on it, which favours the old scan.
+
+**Is the new scan worth it?** A little, so far. On the ten pieces above the new scan scores 0.014 higher than the old one (0.006 to 0.021). On 19 pieces with ink-model maps as reference, it scores 0.031 higher on average on the 17 whose map comes from a finer scan, and lower on PHerc 0211 and 0306B, whose map comes from the old scan. That second comparison was not planned beforehand. [All 19 pieces](docs/ink-old-new.md).
 
 This is one area per scroll, so read it as a demonstration, not a benchmark. How much is lost without moving depends on how far the scans have drifted at that height: PHerc 0814 loses nearly everything, PHerc 0139 little.
 <!--/r-->

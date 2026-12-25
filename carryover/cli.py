@@ -27,6 +27,11 @@ def main(argv=None):
     q = s.add_parser("published", help="fetch every published surface of a scroll and move it to the new scan")
     q.add_argument("scroll", help="e.g. PHerc0814"); q.add_argument("output")
     q.add_argument("--check", type=int, default=0, metavar="N", help="also measure the fit at N places of each surface")
+    q = s.add_parser("dataset", help="training pieces for ink models: layers of the new scan with the published ink labels. Without a segment: list the pieces")
+    q.add_argument("scroll", help="e.g. PHerc0139"); q.add_argument("segment", nargs="?", help="id or part of the name, as listed"); q.add_argument("output", nargs="?")
+    q.add_argument("--label", choices=["reviewed", "model, finer scan", "model, old scan", "model, new scan"], help="kind of label; default: the best there is")
+    q.add_argument("--layers", type=int, default=21, help="odd; default 21")
+    q.add_argument("--max-mpx", type=float, default=0, metavar="N", help="only the window of N million pixels with the most ink; default: the whole labelled area")
     q = s.add_parser("points", help="move VC3D point collections or an umbilicus file")
     q.add_argument("input"); q.add_argument("output"); linked(q)
     q = s.add_parser("volume", help="move a prediction or label OME-Zarr onto the target volume's grid")
@@ -126,6 +131,19 @@ def run(a):
         return 0
     if a.cmd == "published":
         return _published(a)
+    if a.cmd == "dataset":
+        from . import dataset
+        if a.segment and not a.output:
+            raise ValueError("give an output folder too")
+        if a.segment:
+            m = dataset.build(a.scroll, a.segment, a.output, a.label, a.layers, a.max_mpx, log=lambda t: print(t, file=sys.stderr))
+            print(json.dumps(dict(name=m["name"], label=m["label"]["kind"], **m["quality"]), indent=1))
+            return 0
+        found = dataset.pieces(a.scroll)
+        for g, l in found:
+            print(f"{l[0]['kind']:<20}{l[0]['um']:>6} um  {g['long_id']}")
+        print(f"{len(found)} pieces with an ink label; the best kind of each is shown")
+        return 0
     if a.cmd == "points":
         print(json.dumps(items.points(a.input, a.output, _link(a))))
         return 0
